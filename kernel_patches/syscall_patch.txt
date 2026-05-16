@@ -1,0 +1,64 @@
+============================================================
+ Patches to register the three new system calls
+============================================================
+
+xv6 distributes its syscall plumbing across four files. Apply the
+following hunks. Numbers (22, 23, 24) just need to be greater than
+the largest existing SYS_* number in your tree -- adjust if needed.
+
+------------------------------------------------------------
+1) kernel/syscall.h    -- assign numeric IDs
+------------------------------------------------------------
++#define SYS_snapshot 22
++#define SYS_restore  23
++#define SYS_lssnap   24
+
+------------------------------------------------------------
+2) kernel/syscall.c    -- declare extern + add to the table
+------------------------------------------------------------
++extern uint64 sys_snapshot(void);
++extern uint64 sys_restore(void);
++extern uint64 sys_lssnap(void);
+
+ static uint64 (*syscalls[])(void) = {
+   ...
++[SYS_snapshot] sys_snapshot,
++[SYS_restore]  sys_restore,
++[SYS_lssnap]   sys_lssnap,
+ };
+
+------------------------------------------------------------
+3) user/usys.pl        -- generate user-side trap stubs
+------------------------------------------------------------
++entry("snapshot");
++entry("restore");
++entry("lssnap");
+
+------------------------------------------------------------
+4) user/user.h         -- userland prototypes
+------------------------------------------------------------
++struct snapinfo;
++int snapshot(const char *name);
++int restore(int id);
++int lssnap(struct snapinfo *out, int max);
+
+------------------------------------------------------------
+5) Makefile            -- compile new files & user programs
+------------------------------------------------------------
+In OBJS add:
+        $K/snapshot.o \
+
+In UPROGS add:
+        $U/_snapshot\
+        $U/_restore\
+        $U/_lssnap\
+
+------------------------------------------------------------
+6) mkfs/mkfs.c         -- enlarge the disk image
+------------------------------------------------------------
+Find:
+    #define FSSIZE  2000
+Change to:
+    #define FSSIZE  12000          // 1 fs region + table + 4 snapshots
+
+(2000 fs + 1 table block + 4 * 2000 image blocks ≈ 10001 < 12000.)
